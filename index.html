@@ -1,0 +1,514 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel Modeling Mind Map</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0c11; --bg2:#11111a; --panel:#15151f; --panel2:#1c1c28;
+    --line:#2a2a3a; --accent:#a78bfa; --accent2:#7c5cff;
+    --txt:#e9e9f2; --muted:#8b8ba0; --muted2:#5c5c70;
+    --key-bg:#23232f; --key-edge:#34344a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:"IBM Plex Sans",sans-serif;-webkit-font-smoothing:antialiased}
+  #app{position:fixed;inset:0}
+  /* atmospheric background */
+  #bg{position:absolute;inset:0;
+    background:
+      radial-gradient(900px 700px at 22% 18%, rgba(124,92,255,.16), transparent 60%),
+      radial-gradient(800px 600px at 82% 86%, rgba(56,189,248,.10), transparent 60%),
+      radial-gradient(600px 600px at 60% 40%, rgba(167,139,250,.06), transparent 70%),
+      var(--bg);
+  }
+  #bg::after{content:"";position:absolute;inset:0;opacity:.035;mix-blend-mode:overlay;
+    background-image:radial-gradient(rgba(255,255,255,.8) .5px,transparent .5px);background-size:3px 3px}
+  svg{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+  svg:active{cursor:grabbing}
+  .link{stroke:var(--line);stroke-opacity:.5}
+  .node circle{cursor:pointer;transition:stroke-width .15s,r .15s}
+  .node text{font-family:"IBM Plex Sans";fill:var(--txt);pointer-events:none;
+    paint-order:stroke;stroke:rgba(8,8,12,.85);stroke-width:3px;stroke-linejoin:round}
+  .dim{opacity:.08;transition:opacity .25s}
+  .hl-link{stroke:var(--accent);stroke-opacity:.85;stroke-width:1.8px}
+
+  /* top bar */
+  header{position:absolute;top:0;left:0;right:0;padding:16px 18px;display:flex;
+    align-items:flex-start;justify-content:space-between;gap:14px;pointer-events:none;z-index:6}
+  .brand{pointer-events:auto}
+  .brand h1{margin:0;font-family:"Bricolage Grotesque";font-weight:800;font-size:21px;
+    letter-spacing:-.02em;line-height:1}
+  .brand h1 .dot{color:var(--accent)}
+  .brand p{margin:5px 0 0;font-size:12px;color:var(--muted);max-width:340px;line-height:1.45}
+  .tools{display:flex;gap:8px;align-items:center;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+  .search{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:8px 11px;min-width:210px}
+  .search input{background:none;border:none;outline:none;color:var(--txt);font-family:inherit;font-size:13px;width:100%}
+  .search svg{position:static;width:14px;height:14px;flex:none}
+  .btn{background:var(--panel);border:1px solid var(--line);color:var(--txt);font-family:inherit;
+    font-size:13px;font-weight:500;padding:8px 13px;border-radius:10px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;transition:.15s}
+  .btn:hover{border-color:var(--accent);color:#fff}
+  .btn.primary{background:linear-gradient(180deg,var(--accent2),#6a48f0);border-color:transparent;color:#fff;font-weight:600}
+  .btn.primary:hover{filter:brightness(1.1)}
+
+  /* legend */
+  #legend{position:absolute;left:18px;bottom:18px;z-index:5;background:rgba(18,18,28,.78);
+    border:1px solid var(--line);border-radius:12px;padding:10px 12px;backdrop-filter:blur(8px);
+    max-width:230px;max-height:42vh;overflow:auto}
+  #legend h4{margin:0 0 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted)}
+  .leg{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 5px;border-radius:6px;cursor:pointer;color:var(--muted)}
+  .leg:hover{background:var(--panel2);color:var(--txt)}
+  .leg.active{color:#fff;background:var(--panel2)}
+  .leg .sw{width:9px;height:9px;border-radius:50%;flex:none}
+  #hint{position:absolute;right:18px;bottom:18px;z-index:5;font-size:11px;color:var(--muted2);text-align:right;line-height:1.6}
+  #hint b{color:var(--muted)}
+
+  /* detail panel */
+  #panel{position:absolute;top:0;right:0;height:100%;width:380px;max-width:90vw;z-index:8;
+    background:linear-gradient(180deg,var(--panel),var(--bg2));border-left:1px solid var(--line);
+    transform:translateX(105%);transition:transform .32s cubic-bezier(.16,1,.3,1);
+    display:flex;flex-direction:column;box-shadow:-30px 0 60px rgba(0,0,0,.45)}
+  #panel.open{transform:none}
+  .p-head{padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+  .p-cat{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;
+    text-transform:uppercase;letter-spacing:.08em;padding:4px 9px;border-radius:20px}
+  .p-cat .sw{width:8px;height:8px;border-radius:50%}
+  .p-title{margin:13px 0 0;font-family:"Bricolage Grotesque";font-weight:700;font-size:23px;letter-spacing:-.02em;line-height:1.15}
+  .p-close{position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel);color:var(--muted);cursor:pointer;font-size:16px;line-height:1;display:grid;place-items:center}
+  .p-close:hover{color:#fff;border-color:var(--accent)}
+  .p-body{padding:18px 22px;overflow:auto;flex:1}
+  .keys{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:18px}
+  .kc{font-family:"IBM Plex Mono";font-size:12.5px;font-weight:600;background:var(--key-bg);
+    border:1px solid var(--key-edge);border-bottom-width:2px;border-radius:7px;padding:5px 9px;color:#fff}
+  .kc.sep{background:none;border:none;color:var(--muted);padding:0 1px;font-weight:400}
+  .code{font-family:"IBM Plex Mono";font-size:12.5px;background:#0a0a10;border:1px solid var(--line);
+    border-radius:9px;padding:11px 13px;color:#c9b8ff;line-height:1.55;white-space:pre-wrap;word-break:break-word;margin-bottom:18px}
+  .sect{font-size:10.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);margin:0 0 8px}
+  .desc{font-size:14px;line-height:1.62;color:#d4d4e2;margin:0 0 20px}
+  .bp{background:rgba(167,139,250,.09);border:1px solid rgba(167,139,250,.28);border-left:3px solid var(--accent);
+    border-radius:8px;padding:11px 13px;font-size:13px;line-height:1.55;color:#e3ddff;margin-bottom:10px;
+    display:flex;gap:9px}
+  .bp .pin{flex:none;font-size:13px;line-height:1.4}
+  .links a{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--txt);font-size:13px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:8px;transition:.15s}
+  .links a:hover{border-color:var(--accent);color:#fff;transform:translateX(2px)}
+  .links a .ic{color:var(--accent)}
+  .links a .ext{margin-left:auto;color:var(--muted2);font-size:11px}
+  .p-foot{padding:12px 22px;border-top:1px solid var(--line)}
+  .danger{background:none;border:1px solid #5a2a36;color:#ff8095;font-size:12px;padding:7px 11px;border-radius:8px;cursor:pointer;font-family:inherit}
+  .danger:hover{background:#3a1820}
+  .custom-tag{font-size:10px;color:var(--accent);border:1px solid rgba(167,139,250,.4);border-radius:20px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+
+  /* modal */
+  #overlay{position:absolute;inset:0;background:rgba(6,6,10,.6);backdrop-filter:blur(3px);z-index:20;
+    display:none;align-items:center;justify-content:center;padding:20px}
+  #overlay.open{display:flex}
+  .modal{width:440px;max-width:100%;max-height:88vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:16px;padding:24px}
+  .modal h3{margin:0 0 4px;font-family:"Bricolage Grotesque";font-weight:700;font-size:20px}
+  .modal .sub{margin:0 0 18px;font-size:12.5px;color:var(--muted)}
+  .fld{margin-bottom:14px}
+  .fld label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}
+  .fld input,.fld textarea,.fld select{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:9px;
+    padding:10px 12px;color:var(--txt);font-family:inherit;font-size:13.5px;outline:none}
+  .fld input:focus,.fld textarea:focus,.fld select:focus{border-color:var(--accent)}
+  .fld textarea{resize:vertical;min-height:64px;line-height:1.5}
+  .fld .tip{font-size:11px;color:var(--muted2);margin-top:5px}
+  .row2{display:flex;gap:10px}.row2>div{flex:1}
+  .modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:6px}
+  .hidden{display:none!important}
+  ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#2a2a3a;border-radius:9px}
+  ::-webkit-scrollbar-track{background:transparent}
+  @media(max-width:640px){.brand p{display:none}.search{min-width:120px}#legend{max-height:30vh}}
+</style>
+
+<div id="app">
+  <div id="bg"></div>
+  <svg id="graph"></svg>
+
+  <header>
+    <div class="brand">
+      <h1>Excel Modeling Mind Map<span class="dot">.</span></h1>
+      <p>Your course shortcuts, formulas &amp; best practices — linked, searchable, and yours to grow.</p>
+    </div>
+    <div class="tools">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search" placeholder="Search shortcuts &amp; formulas…" autocomplete="off">
+      </div>
+      <button class="btn" id="resetView" title="Re-center the graph">Re-center</button>
+      <button class="btn primary" id="addBtn">+ Add node</button>
+    </div>
+  </header>
+
+  <div id="legend"><h4>Categories</h4><div id="legendItems"></div></div>
+  <div id="hint"><b>Drag</b> nodes · <b>Scroll</b> to zoom · <b>Click</b> a node for details</div>
+
+  <!-- detail panel -->
+  <aside id="panel">
+    <div class="p-head">
+      <button class="p-close" id="panelClose">×</button>
+      <span class="p-cat" id="pCat"><span class="sw"></span><span id="pCatName"></span></span>
+      <h2 class="p-title" id="pTitle"></h2>
+    </div>
+    <div class="p-body" id="pBody"></div>
+    <div class="p-foot hidden" id="pFoot"><button class="danger" id="deleteBtn">Delete this node</button></div>
+  </aside>
+
+  <!-- add modal -->
+  <div id="overlay">
+    <div class="modal">
+      <h3>Add a new technique</h3>
+      <p class="sub">Captured from a future class? Drop it in — it's saved locally and appears on the graph instantly.</p>
+      <div class="fld">
+        <label>Category</label>
+        <select id="fCat"></select>
+      </div>
+      <div class="fld hidden" id="newCatWrap">
+        <label>New category name</label>
+        <input id="fNewCat" placeholder="e.g. Macros &amp; VBA">
+      </div>
+      <div class="fld">
+        <label>Name *</label>
+        <input id="fLabel" placeholder="e.g. Flash Fill">
+      </div>
+      <div class="fld">
+        <label>Shortcut / formula</label>
+        <input id="fKeys" placeholder="e.g. Ctrl + E   or   =TEXTJOIN(...)">
+      </div>
+      <div class="fld">
+        <label>What it does</label>
+        <textarea id="fDesc" placeholder="Describe the technique…"></textarea>
+      </div>
+      <div class="fld">
+        <label>Best practice <span style="color:var(--muted2);text-transform:none;letter-spacing:0">(optional)</span></label>
+        <textarea id="fBest" placeholder="A tip or pitfall to remember…"></textarea>
+      </div>
+      <div class="fld">
+        <label>Reference link <span style="color:var(--muted2);text-transform:none;letter-spacing:0">(optional)</span></label>
+        <div class="row2">
+          <div><input id="fLinkLabel" placeholder="Label (e.g. ExcelJet)"></div>
+          <div><input id="fLinkUrl" placeholder="https://…"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="cancelAdd">Cancel</button>
+        <button class="btn primary" id="saveAdd">Add to map</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {"root": {"id": "root", "label": "Excel Modeling Mastery"}, "categories": [{"id": "nav", "label": "Navigation & Selection", "color": "#3b82f6", "link": "https://exceljet.net/keyboard-shortcuts"}, {"id": "ribbon", "label": "Ribbon & Alt Hotkeys", "color": "#60a5fa", "link": "https://exceljet.net/keyboard-shortcuts"}, {"id": "editcopy", "label": "Copy / Paste / Fill", "color": "#22d3ee", "link": "https://exceljet.net/keyboard-shortcuts"}, {"id": "rowscols", "label": "Rows & Columns", "color": "#2dd4bf", "link": "https://exceljet.net/keyboard-shortcuts"}, {"id": "format", "label": "Formatting", "color": "#a78bfa", "link": "https://support.microsoft.com/en-us/excel"}, {"id": "numfmt", "label": "Number Formats", "color": "#c084fc", "link": "https://exceljet.net/custom-number-formats"}, {"id": "condformat", "label": "Conditional Formatting", "color": "#e879f9", "link": "https://exceljet.net/conditional-formatting"}, {"id": "formulas", "label": "Formula Basics & Errors", "color": "#f472b6", "link": "https://exceljet.net/excel-formulas"}, {"id": "mathstats", "label": "Math & Stats Functions", "color": "#34d399", "link": "https://exceljet.net/functions"}, {"id": "iffns", "label": "IF & Logical Functions", "color": "#4ade80", "link": "https://exceljet.net/functions"}, {"id": "lookups", "label": "Lookups & Reference", "color": "#fbbf24", "link": "https://exceljet.net/functions"}, {"id": "text", "label": "Text Functions", "color": "#fb923c", "link": "https://exceljet.net/functions"}, {"id": "dates", "label": "Dates & Time", "color": "#f87171", "link": "https://exceljet.net/functions"}, {"id": "finance", "label": "Financial Functions", "color": "#facc15", "link": "https://exceljet.net/functions"}, {"id": "datatables", "label": "Data Tables & Sensitivity", "color": "#fb7185", "link": "https://support.microsoft.com/en-us/excel"}, {"id": "datatools", "label": "Data Tools", "color": "#38bdf8", "link": "https://support.microsoft.com/en-us/excel"}, {"id": "charts", "label": "Charts", "color": "#818cf8", "link": "https://support.microsoft.com/en-us/excel"}, {"id": "view", "label": "View / Freeze / Print", "color": "#94a3b8", "link": "https://exceljet.net/keyboard-shortcuts"}, {"id": "audit", "label": "Formula Auditing", "color": "#fcd34d", "link": "https://exceljet.net/keyboard-shortcuts"}, {"id": "naming", "label": "Named Cells & Go To", "color": "#a3e635", "link": "https://support.microsoft.com/en-us/excel"}, {"id": "concepts", "label": "Modeling Concepts", "color": "#f0abfc", "link": "https://support.microsoft.com/en-us/excel"}], "nodes": [{"id": "ctrl-arrow", "category": "nav", "label": "Ctrl + Arrow", "keys": "Ctrl + ←↑→↓", "desc": "Jump from the current cell across any unbroken group of cells in the arrow's direction."}, {"id": "home", "category": "nav", "label": "Home", "keys": "Home", "desc": "Move to column A of the current row."}, {"id": "ctrl-home", "category": "nav", "label": "Ctrl + Home", "keys": "Ctrl + Home", "desc": "Jump to cell A1.", "best": ["Hit Ctrl+Home right before sending a workbook to a coworker so it opens at a clean spot."]}, {"id": "f2-edit", "category": "nav", "label": "F2 — Edit Cell", "keys": "F2", "desc": "Turn an output cell into its '=' formula for editing. Toggles between edit and enter mode.", "best": ["Switching edit/enter mode with F2 is one of the most-used moves in modeling — in edit mode arrow keys move within the string; in enter mode they select other cells."]}, {"id": "ctrl-tab", "category": "nav", "label": "Ctrl + Tab", "keys": "Ctrl + Tab", "desc": "Flit between open Excel workbooks."}, {"id": "shift-arrow", "category": "nav", "label": "Shift + Arrow", "keys": "Shift + ←↑→↓", "desc": "Highlight adjacent cells one at a time."}, {"id": "shift-ctrl-arrow", "category": "nav", "label": "Shift + Ctrl + Arrow", "keys": "Shift + Ctrl + ←↑→↓", "desc": "Highlight an unbroken run of cells in one move."}, {"id": "shift-f8", "category": "nav", "label": "Shift + F8 — Add Selection", "keys": "Shift + F8", "desc": "Hold a selection and arrow around without losing it, so you can add a second, separate selection."}, {"id": "ctrl-a", "category": "nav", "label": "Ctrl + A — Select Range", "keys": "Ctrl + A", "desc": "Select the contiguous range you're in. Press Ctrl+A again to select every cell."}, {"id": "alt-ribbon", "category": "ribbon", "label": "Alt — Ribbon Hotkeys", "keys": "Alt → letters", "desc": "Tap Alt to overlay hotkey letters on the ribbon, then type the letters to navigate. Alt is tapped-and-released (unlike Ctrl, which is held).", "best": ["Build the common Alt sequences into muscle memory — it's the single biggest speed gain in modeling."]}, {"id": "esc-ribbon", "category": "ribbon", "label": "Esc — Step Back", "keys": "Esc", "desc": "Move back one tab in an Alt hotkey sequence."}, {"id": "ctrl-f1", "category": "ribbon", "label": "Ctrl + F1 — Hide Ribbon", "keys": "Ctrl + F1", "desc": "Collapse the ribbon for more viewing space. Alt hotkeys temporarily reveal it."}, {"id": "new-sheet", "category": "ribbon", "label": "Insert Worksheet", "keys": "Alt + H + I + S", "desc": "Create a new worksheet."}, {"id": "del-sheet", "category": "ribbon", "label": "Delete Worksheet", "keys": "Alt + H + D + S", "desc": "Delete the selected worksheet."}, {"id": "view-opts", "category": "ribbon", "label": "View Options", "keys": "Alt + W + L / I / P", "desc": "Switch between the three workbook view options (Normal, Page Break, Page Layout)."}, {"id": "zoom-100", "category": "view", "label": "Zoom to 100%", "keys": "Alt + W + J", "desc": "Snap zoom back to 100%."}, {"id": "zoom-custom", "category": "view", "label": "Custom Zoom", "keys": "Alt + W + Q", "desc": "Open the zoom dialog and arrow to the level you want."}, {"id": "zoom-fit", "category": "view", "label": "Zoom to Selection", "keys": "Alt + W + G", "desc": "Highlight a selection, then zoom to fit it exactly."}, {"id": "ctrl-c", "category": "editcopy", "label": "Copy", "keys": "Ctrl + C", "desc": "Copy. Hit Enter to paste once (the marching-ants line clears).", "best": ["Empty the clipboard habitually (Esc) so you never accidentally overwrite something later."]}, {"id": "ctrl-v", "category": "editcopy", "label": "Paste", "keys": "Ctrl + V", "desc": "Paste, then hit Esc to clear the clipboard."}, {"id": "ctrl-x", "category": "editcopy", "label": "Cut", "keys": "Ctrl + X", "desc": "Cut — the content is moved (not copied) on paste."}, {"id": "paste-special", "category": "editcopy", "label": "Paste Special", "keys": "Ctrl + Alt + V", "desc": "Open the Paste Special dialog. Paste values only, formats only, comments only, or run an add/subtract/multiply/divide operation on a range.", "best": ["When converting units (e.g. to millions) with the operation option, paste values only — not formulas."]}, {"id": "f4-redo", "category": "editcopy", "label": "F4 — Repeat Action", "keys": "F4", "desc": "Repeat the last command exactly — even a specific Paste Special action with all its settings."}, {"id": "ctrl-z", "category": "editcopy", "label": "Undo / Redo", "keys": "Ctrl + Z / Ctrl + Y", "desc": "Undo (Z) and redo (Y)."}, {"id": "fill-right", "category": "editcopy", "label": "Fill Right", "keys": "Ctrl + R", "desc": "Select a horizontal range, then copy the leftmost cell's formula/format across all columns."}, {"id": "fill-down", "category": "editcopy", "label": "Fill Down", "keys": "Ctrl + D", "desc": "Select a vertical range, then copy the top cell's formula/format down all rows."}, {"id": "sel-row", "category": "rowscols", "label": "Select Row", "keys": "Shift + Space", "desc": "Select the entire current row."}, {"id": "sel-col", "category": "rowscols", "label": "Select Column", "keys": "Ctrl + Space", "desc": "Select the entire current column."}, {"id": "insert-rc", "category": "rowscols", "label": "Insert Row / Column", "keys": "Ctrl + Shift + +", "desc": "Insert a row ABOVE / column LEFT of the selection. Copy a row/column first (Ctrl+C) and it fills with a duplicate instead of blanks."}, {"id": "group-rc", "category": "rowscols", "label": "Group / Ungroup", "keys": "Alt + A + G + G  /  Alt + A + U + U", "desc": "Group selected rows/columns into a collapsible outline; ungroup with the second sequence."}, {"id": "hide-rc", "category": "rowscols", "label": "Hide / Expand Group", "keys": "Alt + A + H  /  Alt + A + J", "desc": "Hide rows/columns, or expand a hidden group. Stand one row below / one column right of the hidden range."}, {"id": "align", "category": "format", "label": "Align Text", "keys": "Alt + H + A + AL/AC/AR  (and AT/AM/AB)", "desc": "Horizontal align left/center/right; vertical align top/middle/bottom."}, {"id": "autofit-col", "category": "format", "label": "Autofit Column", "keys": "Alt + H + O + I", "desc": "Autofit column width to the currently selected cell (not necessarily the longest in the column). Pound signs (###) mean the column is too narrow."}, {"id": "set-width", "category": "format", "label": "Set Width / Height", "keys": "Alt + H + O + W  /  Alt + H + O + H", "desc": "Type a precise column width or row height. Paste Special > Column Widths to copy widths between columns."}, {"id": "gridlines", "category": "format", "label": "Toggle Gridlines", "keys": "Alt + W + V + G", "desc": "Add or remove gridlines (current worksheet only)."}, {"id": "fonts", "category": "format", "label": "Font / Size / Color / Fill", "keys": "Alt + H + FF / FS / FC / H", "desc": "Change font, font size, font color, and fill color."}, {"id": "wrap", "category": "format", "label": "Wrap Text", "keys": "Alt + H + W", "desc": "Wrap text in a cell. Or F2 into the cell and Alt+Enter for a manual line break."}, {"id": "borders", "category": "format", "label": "Borders", "keys": "Alt + H + B…  /  Ctrl + Shift + 7", "desc": "Many border options. Ctrl+Shift+7 boxes the selection; Ctrl+Shift+- removes normal (non-custom) borders."}, {"id": "merge", "category": "format", "label": "Center Across Selection", "keys": "Ctrl + 1 → Alignment → Center Across Selection", "desc": "Centers text across multiple cells without merging them.", "best": ["NEVER use Merge & Center — merged cells break selection, sorting, and formulas. Use Center Across Selection instead."]}, {"id": "color-code", "category": "format", "label": "Color-Coding Convention", "keys": "Blue / Black / Green / Red", "desc": "Inputs = blue. Calculations & positive numbers = black. References to other sheets = green. Warnings = red. External-plugin (financial) data = dark red. Negatives use parentheses (no minus sign), multiples show as 5.2x.", "best": ["First and last rows carry $ signs (none in between). Millions → 1 decimal; whole dollars → 2 decimals; multiples → 1 decimal."]}, {"id": "acct-underline", "category": "format", "label": "Single Accounting Underline", "keys": "Ctrl + 1 → Font → Alt + U", "desc": "An underline that spans the full cell width (unlike Ctrl+U, which only underlines the text). Only spans the full cell if the cell holds text, not a number."}, {"id": "indent", "category": "format", "label": "Indent (Subtotals)", "keys": "Ctrl + 1 → Alignment → Left Indent = 2", "desc": "Indent subtotal lines. Use F4 to repeat the indent on other cells."}, {"id": "cf-new", "category": "condformat", "label": "New Rule", "keys": "Alt + H + L + N", "desc": "Create a new conditional formatting rule. Clear rules with Alt+H+L+C+S."}, {"id": "cf-scale", "category": "condformat", "label": "Color Scale (Sensitivity)", "keys": "Format all cells based on their values", "desc": "Colors a domain of numbers on a gradient.", "best": ["Great for shading data-table / sensitivity-analysis outputs so the pattern is visible at a glance."]}, {"id": "cf-threshold", "category": "condformat", "label": "Threshold Rule", "keys": "Format only cells that contain", "desc": "Format cells above a threshold cell — update the threshold and the formatting updates live."}, {"id": "cf-formula", "category": "condformat", "label": "Formula-Driven Rule", "keys": "Use a formula to determine which cells to format", "desc": "Excel formats cells where the formula returns TRUE (1). Classic banded rows: =MOD(ROW(),2)  or  =ABS(MOD(ROW(),2)-1)."}, {"id": "f9-recalc", "category": "condformat", "label": "F9 — Recalculate", "keys": "F9", "desc": "Recalculate formulas. Re-rolls volatile functions like RANDBETWEEN(-100,100)."}, {"id": "fmt-list", "category": "numfmt", "label": "Cell Format Menu", "keys": "Ctrl + 1  /  Alt + H + N", "desc": "Open Format Cells. Arrow between option tabs, Tab to enter each."}, {"id": "custom-fmt", "category": "numfmt", "label": "Custom Number Format", "keys": "Ctrl + 1 → Custom", "desc": "Structure is: positive ; negative ; zero ; text. Example: $#,##0.0_) ; ($#,##0.0). Underscore _) creates an invisible space the width of the next char (aligns positives over parenthesized negatives)."}, {"id": "fmt-multiple", "category": "numfmt", "label": "Multiple Suffix (5.2x)", "keys": "0.0x", "desc": "Custom format that keeps the 'x' suffix while the number stays usable in equations. Text longer than one char needs quotes, e.g. \"Store\" 0."}, {"id": "fmt-sig", "category": "numfmt", "label": "Significant vs Insignificant Digits", "keys": "0 vs #", "desc": "0 forces a digit to show (00.0 → 01.0); # shows a digit only if significant. Use # for optional thousands separators: $#,##0.0."}, {"id": "formula-basics", "category": "formulas", "label": "Formula Basics", "keys": "= + - * / ^", "desc": "Every formula begins with =. Operators follow PEMDAS: * multiply, / divide, ^ exponent, + add, - minus. F2 to enter, Enter to accept, Esc to discard."}, {"id": "err-value", "category": "formulas", "label": "#VALUE!", "keys": "#VALUE!", "desc": "A formula references text where it needs a number. Fix the offending reference."}, {"id": "err-name", "category": "formulas", "label": "#NAME!", "keys": "#NAME!", "desc": "Excel read text as a mistyped function name. Check the function spelling."}, {"id": "err-ref", "category": "formulas", "label": "#REF!", "keys": "#REF!", "desc": "The formula references a cell that no longer exists. You must re-point the formula — re-typing values into the old location won't fix it."}, {"id": "err-num", "category": "formulas", "label": "#NUM!", "keys": "#NUM!", "desc": "A number is outside Excel's range — often a circular reference where a formula points at its own cell."}, {"id": "err-div", "category": "formulas", "label": "#DIV/0!", "keys": "#DIV/0!", "desc": "Division by zero. Wrap in IFERROR to handle gracefully."}, {"id": "sum", "category": "mathstats", "label": "SUM", "keys": "=SUM(range)  /  Alt + =", "desc": "Add all selected cells. Alt+= auto-sums the numbers above or to the left.", "links": [{"label": "ExcelJet: SUM", "url": "https://exceljet.net/functions/sum-function"}]}, {"id": "count", "category": "mathstats", "label": "COUNT / COUNTA", "keys": "=COUNT()  /  =COUNTA()", "desc": "COUNT tallies numbers only; COUNTA tallies all non-empty cells (including text)."}, {"id": "average", "category": "mathstats", "label": "AVERAGE / MIN / MAX", "keys": "=AVERAGE()  =MIN()  =MAX()", "desc": "Mean, minimum, and maximum of a set."}, {"id": "large-small", "category": "mathstats", "label": "LARGE / SMALL", "keys": "=LARGE(array, k)  /  =SMALL(array, k)", "desc": "The k-th largest (or smallest) value. Tie k to a cell to make it a live variable — like pulling the n-th line item from a list.", "links": [{"label": "ExcelJet: LARGE", "url": "https://exceljet.net/functions/large-function"}]}, {"id": "abs-sqrt", "category": "mathstats", "label": "ABS / SQRT", "keys": "=ABS()  /  =SQRT()", "desc": "Absolute value and square root."}, {"id": "fn-catalog", "category": "mathstats", "label": "Function Catalogs", "keys": "Alt + M + G  /  Alt + M + Q + S  /  Shift + F3", "desc": "Browse Math & Trig, Statistics, or Insert Function — each shows a live description and the argument hints as you scroll."}, {"id": "args", "category": "formulas", "label": "Arguments", "keys": "f(arg1, [arg2])", "desc": "Argument hints guide inputs. The bold one is what you're typing now; [bracketed] arguments are optional."}, {"id": "if", "category": "iffns", "label": "IF", "keys": "=IF(test, ifTrue, ifFalse)", "desc": "Branch on a test. Nest IFs to check multiple conditions.", "links": [{"label": "ExcelJet: IF", "url": "https://exceljet.net/functions/if-function"}]}, {"id": "and-or", "category": "iffns", "label": "AND / OR / XOR / NOT", "keys": "=IF(AND(t1,t2), …)", "desc": "AND: all tests true. OR: any true. XOR: exactly one true. NOT: reverses a test."}, {"id": "compare-ops", "category": "iffns", "label": "Comparison Operators", "keys": "=  >  <  >=  <=  <>", "desc": "Equal, greater, less, greater-or-equal, less-or-equal, and <> (not equal)."}, {"id": "sumifs", "category": "iffns", "label": "SUMIF / SUMIFS", "keys": "=SUMIFS(sum_range, crit_range1, crit1, …)", "desc": "Sum cells meeting one or more criteria. Criteria like \">400000\" need quotes.", "best": ["Always use SUMIFS even for a single criterion — sum_range comes first (clearer), and it's trivial to add more criteria later."], "links": [{"label": "ExcelJet: SUMIFS", "url": "https://exceljet.net/functions/sumifs-function"}]}, {"id": "countif", "category": "iffns", "label": "COUNTIF / COUNTIFS", "keys": "=COUNTIFS(crit_range1, crit1, …)", "desc": "Count cells meeting one or more criteria."}, {"id": "averageif", "category": "iffns", "label": "AVERAGEIF(S)", "keys": "=AVERAGEIFS(avg_range, crit_range1, crit1, …)", "desc": "Average cells meeting criteria; mirrors SUMIFS."}, {"id": "maxifs", "category": "iffns", "label": "MAXIFS / MINIFS", "keys": "=MAXIFS(max_range, crit_range1, crit1)", "desc": "Max/min of cells meeting criteria — e.g. the max sale where state = New York."}, {"id": "iferror", "category": "iffns", "label": "IFERROR", "keys": "=IFERROR(x/y, \"n/a\")", "desc": "Returns an alternate output when a formula errors.", "links": [{"label": "ExcelJet: IFERROR", "url": "https://exceljet.net/functions/iferror-function"}]}, {"id": "is-fns", "category": "iffns", "label": "IS Functions", "keys": "=ISBLANK() ISNUMBER() ISTEXT() ISERROR()", "desc": "Test what a cell contains; drop into an IF's first argument to branch on cell type."}, {"id": "anchor", "category": "lookups", "label": "Cell Anchoring (F4)", "keys": "F4 (cycle)", "desc": "F4 locks a reference ($A$1). Press again to lock row only (A$1), again for column only ($A1). Essential so formulas keep pointing at the same cell when copied.", "best": ["Anchor before filling a formula across a grid so relative/absolute references behave."]}, {"id": "vlookup", "category": "lookups", "label": "VLOOKUP", "keys": "=VLOOKUP(lookup, table, col_index, [range])", "desc": "Scan the first column down for a value, return a cell from the same row in another column. Range: 0 (FALSE) for exact match, 1 (TRUE) for approximate.", "links": [{"label": "ExcelJet: VLOOKUP", "url": "https://exceljet.net/functions/vlookup-function"}]}, {"id": "hlookup", "category": "lookups", "label": "HLOOKUP", "keys": "=HLOOKUP(lookup, table, row_index, [range])", "desc": "Like VLOOKUP but scans the first row across and returns from a row below."}, {"id": "index-match", "category": "lookups", "label": "INDEX + MATCH", "keys": "=INDEX(array, MATCH(...), MATCH(...))", "desc": "MATCH finds a value's position (−1 ≥, 0 exact, 1 ≤); INDEX returns the cell at that position. Two MATCHes give a 2-way lookup.", "best": ["More robust than VLOOKUP: survives inserted/deleted columns, can look left or up, and matches on named headers rather than counting columns."], "links": [{"label": "ExcelJet: INDEX & MATCH", "url": "https://exceljet.net/articles/index-and-match"}]}, {"id": "xlookup", "category": "lookups", "label": "XLOOKUP", "keys": "=XLOOKUP(lookup, lookup_array, return_array, [if_not_found], [match_mode], [search_mode])", "desc": "Modern lookup. Supports wildcards (* many chars, ? one char) and regex match modes. Nest two XLOOKUPs for a 2-way lookup.", "links": [{"label": "ExcelJet: XLOOKUP", "url": "https://exceljet.net/functions/xlookup-function"}, {"label": "ExcelJet: XLOOKUP wildcard", "url": "https://exceljet.net/formulas/xlookup-wildcard-match-example"}, {"label": "ExcelJet: XLOOKUP regex", "url": "https://exceljet.net/formulas/xlookup-with-regex-match"}]}, {"id": "offset", "category": "lookups", "label": "OFFSET", "keys": "=OFFSET(start, rows_down, cols_right)", "desc": "Return a value from a cell offset from a starting reference."}, {"id": "choose", "category": "lookups", "label": "CHOOSE", "keys": "=CHOOSE(index, opt1, opt2, …)", "desc": "Pick an option by its index number — handy for scenario toggles."}, {"id": "concat", "category": "text", "label": "Concatenate (&)", "keys": "=Cell & \" \" & Cell", "desc": "Join strings with &. There are no automatic spaces — put spaces (in quotes) where you want them."}, {"id": "text-fn", "category": "text", "label": "TEXT", "keys": "=TEXT(value, \"format\")", "desc": "Format a value as text, e.g. TEXT(B11,\"$#,##0.0\") or TEXT(B17,\"mmmm d, yyyy\")."}, {"id": "case-fns", "category": "text", "label": "PROPER / LOWER / UPPER", "keys": "=PROPER()  =LOWER()  =UPPER()", "desc": "Change capitalization across a large text set."}, {"id": "left-right-mid", "category": "text", "label": "LEFT / RIGHT / MID", "keys": "=LEFT() =RIGHT() =MID(cell, start, n)", "desc": "Extract characters from the start, end, or middle of a string."}, {"id": "trim", "category": "text", "label": "TRIM", "keys": "=TRIM()", "desc": "Remove all spaces except single spaces between words.", "best": ["Always TRIM after Text-to-Columns — the wizard doesn't strip stray spaces by default."]}, {"id": "substitute", "category": "text", "label": "SUBSTITUTE / SEARCH", "keys": "=SUBSTITUTE(cell, old, new, [n])  =SEARCH(sub, cell)", "desc": "SUBSTITUTE swaps text within a string; SEARCH returns the position of a substring."}, {"id": "text-to-cols", "category": "text", "label": "Text to Columns", "keys": "Alt + A + E", "desc": "Split a column of strings by fixed width or delimiter.", "best": ["It overwrites cells to the right — insert blank columns first (Ctrl+Shift++) and TRIM afterward."]}, {"id": "dates", "category": "dates", "label": "Date Functions", "keys": "=DATE() =YEAR() =MONTH() =DAY()", "desc": "A date is a 5-digit serial number, so you can do math on it (Date − 365 = a year ago). MONTH/DAY/YEAR break it apart."}, {"id": "eomonth", "category": "dates", "label": "EOMONTH", "keys": "=EOMONTH(start_date, months)", "desc": "Last day of the month n months out. months=12 for annual, 3 for quarterly — handles 28/29/30/31-day months automatically."}, {"id": "date-leap", "category": "dates", "label": "Leap-Safe Next Year", "keys": "=DATE(YEAR(c)+1, MONTH(c), DAY(c))", "desc": "Increment a date by a year without the leap-year drift you'd get from +365."}, {"id": "today", "category": "dates", "label": "TODAY", "keys": "=TODAY()", "desc": "Auto-updating current date. Combine into a live header, e.g. =\"As of \"&TEXT(TODAY(),\"mmmm d, yyyy\")."}, {"id": "pv", "category": "finance", "label": "PV", "keys": "=PV(rate, nper, pmt, [fv])", "desc": "Present value. Cash outflows are negative, inflows positive, so PV/pmt are the opposite sign of FV.", "links": [{"label": "ExcelJet: PV", "url": "https://exceljet.net/functions/pv-function"}]}, {"id": "rate-nper", "category": "finance", "label": "RATE / NPER", "keys": "=RATE(nper, pmt, pv, fv)  =NPER(rate, pmt, pv, fv)", "desc": "Solve for the periodic rate or the number of periods. RATE's optional guess defaults to 10%."}, {"id": "pmt", "category": "finance", "label": "PMT / IPMT / PPMT", "keys": "=PMT(rate, nper, pv, [fv], [type])", "desc": "Periodic loan payment. type=0 (end of period) or 1 (start). IPMT/PPMT split each payment into interest and principal.", "links": [{"label": "ExcelJet: PMT", "url": "https://exceljet.net/functions/pmt-function"}]}, {"id": "fv", "category": "finance", "label": "FV", "keys": "=FV(rate, nper, pmt, [pv])", "desc": "Future value of a series of payments."}, {"id": "npv", "category": "finance", "label": "NPV / XNPV", "keys": "=cf0 + NPV(rate, cf1:cfn)", "desc": "NPV discounts periodic cash flows — add the period-0 (negative) flow separately. XNPV(rate, cfs, dates) handles irregular, dated flows precisely.", "best": ["Period 0 is a negative number and sits OUTSIDE the NPV() function; use XNPV when cash-flow dates aren't evenly spaced."], "links": [{"label": "ExcelJet: NPV", "url": "https://exceljet.net/functions/npv-function"}]}, {"id": "irr", "category": "finance", "label": "IRR / XIRR", "keys": "=IRR(cf0:cfn, [guess])", "desc": "The discount rate that drives NPV to zero. Include the negative period-0 equity. XIRR(values, dates, [guess]) uses exact dates.", "links": [{"label": "ExcelJet: IRR", "url": "https://exceljet.net/functions/irr-function"}]}, {"id": "datatable", "category": "datatables", "label": "Data Table", "keys": "Alt + A + W + T", "desc": "1-var (row OR column of inputs) or 2-var sensitivity grid. Link the data-table input cells to your assumption cells.", "best": ["Data tables recalc on every change — set Formulas → Calculation Options to 'Automatic except for data tables' (Alt+F+T) so they only recompute on F9."]}, {"id": "data-validation", "category": "datatools", "label": "Data Validation", "keys": "Alt + A + V + V", "desc": "Restrict inputs (e.g. an in-cell dropdown List). Alt+↓ opens the dropdown.", "best": ["A validation List prevents misspellings — invaluable upstream of lookups and INDEX/MATCH."]}, {"id": "sort", "category": "datatools", "label": "Custom Sort", "keys": "Alt + H + S + U", "desc": "Multi-level sort (add levels with Alt+A). Check 'My data has headers'. Alt+O → Sort left to right for horizontal data."}, {"id": "filter", "category": "datatools", "label": "Filter", "keys": "Alt + H + S + F", "desc": "Add filter arrows; Alt+↓ opens options. Copy a filtered set to a new sheet to keep only visible rows. Custom AND/OR logic per column."}, {"id": "pivot", "category": "datatools", "label": "Pivot Tables", "keys": "Alt + N + V", "desc": "Drag fields into Filters / Columns / Rows / Values. Numbers sum, text/booleans count (change via Value Field Settings). 'Show Values As' for % of total; group numeric fields by range.", "best": ["Build pivots on a new worksheet. Alt+J+Y then T+D removes subtotals for readability."]}, {"id": "pivot-chart", "category": "datatools", "label": "Pivot Chart", "keys": "Alt + J + T → C", "desc": "Chart from a pivot — more dynamic than a normal chart; click in the table to include/exclude series."}, {"id": "chart-quick", "category": "charts", "label": "Quick Chart", "keys": "F11  /  Alt + N + R", "desc": "F11 makes an instant chart; Alt+N+R opens Recommended Charts based on your selection."}, {"id": "chart-data", "category": "charts", "label": "Select Data Source", "keys": "Right-click chart → Select Data", "desc": "Add/edit/remove series.", "best": ["Tie each series name to its header cell so it stays dynamic; add a secondary y-axis (Combo chart) when series scales differ."]}, {"id": "chart-elements", "category": "charts", "label": "Chart Elements", "keys": "Alt + J + C + A  (or the + button)", "desc": "Add titles, axes, legend, data labels, data table, and trendlines (linear/log/polynomial, with R² and equation). Link axis titles to cells with =."}, {"id": "freeze", "category": "view", "label": "Freeze Panes", "keys": "Alt + W + F + R / C / F", "desc": "Freeze the top row (R), first column (C), or everything above-and-left of the selected cell (F)."}, {"id": "split", "category": "view", "label": "Split Panes", "keys": "Alt + W + S", "desc": "Split at the selected cell. F6 / Shift+F6 cycle between panes."}, {"id": "new-window", "category": "view", "label": "New Window", "keys": "Alt + W + N", "desc": "Open a second live window into the same workbook — edit on one sheet and watch another update."}, {"id": "print", "category": "view", "label": "Print Setup", "keys": "Ctrl + P  /  Alt + P + R + S", "desc": "Set print area (Alt+P+R+S), preview page breaks (Alt+W+I), and use 'Rows to repeat at top' so headers print on every page."}, {"id": "audit-toggle", "category": "audit", "label": "Show Formulas", "keys": "Ctrl + `", "desc": "Toggle between showing formulas and showing results across the sheet."}, {"id": "audit-precedents", "category": "audit", "label": "Trace Precedents / Dependents", "keys": "Ctrl + [  /  Ctrl + ]", "desc": "Ctrl+[ selects direct precedents, Ctrl+] direct dependents; add Shift for indirect. Alt+M+D draws dependency arrows (Alt+M+A removes them).", "best": ["Auditing precedent/dependent flow is how you sanity-check a model you didn't build."]}, {"id": "define-name", "category": "naming", "label": "Define Name", "keys": "Alt + M + M + D", "desc": "Name a cell or range (one word, use underscores). Old A1 references still work; names make formulas readable and remove the need to anchor with F4."}, {"id": "name-manager", "category": "naming", "label": "Name Manager", "keys": "Alt + M + N", "desc": "Create, edit, and (best of all) delete names."}, {"id": "goto", "category": "naming", "label": "Go To", "keys": "F5", "desc": "Jump to any cell or named range."}, {"id": "ltv-ltc", "category": "concepts", "label": "LTV vs LTC", "keys": "Loan-to-Value / Loan-to-Cost", "desc": "LTV = loan ÷ property value; LTC = loan ÷ total project cost. Two different denominators for sizing debt."}, {"id": "lev-unlev", "category": "concepts", "label": "Levered vs Unlevered", "keys": "with debt / without debt", "desc": "Unlevered returns ignore financing; levered returns include the effect of debt."}, {"id": "proforma", "category": "concepts", "label": "Pro-Forma Modeling", "keys": "projected financials", "desc": "Forward-looking projected statements used to evaluate a deal."}, {"id": "lease-structures", "category": "concepts", "label": "Lease Structures", "keys": "NNN / FSG / MG / BYS", "desc": "NNN (Triple Net): tenant pays rent + taxes + insurance + maintenance (retail). FSG (Full Service Gross): landlord pays all opex, tenant pays flat rent (office). MG (Modified Gross): split, negotiated. BYS (Base Year Stop): landlord covers opex to a base year, tenant pays increases above it."}, {"id": "goalseek", "category": "datatables", "label": "Goal Seek", "keys": "Data → What-If Analysis → Goal Seek", "desc": "Solve backward — set a target output (e.g. IRR) by changing one input (e.g. purchase price)."}]};
+</script>
+<script>
+(function(){
+  "use strict";
+  const STORE_KEY = "excel_mindmap_custom_v1";
+  let customNodes = [];
+
+  // ---------- persistence (window.storage, with in-memory fallback) ----------
+  async function loadCustom(){
+    try{
+      if(window.storage && window.storage.get){
+        const r = await window.storage.get(STORE_KEY, false);
+        if(r && r.value) customNodes = JSON.parse(r.value);
+      }
+    }catch(e){ customNodes = []; }
+  }
+  async function saveCustom(){
+    try{
+      if(window.storage && window.storage.set){
+        await window.storage.set(STORE_KEY, JSON.stringify(customNodes), false);
+      }
+    }catch(e){ /* fallback: kept in memory for this session */ }
+  }
+
+  // ---------- helpers ----------
+  const catMap = {};
+  DATA.categories.forEach(c=>catMap[c.id]=c);
+  const customCatColors = ["#a78bfa","#34d399","#fbbf24","#f472b6","#38bdf8","#fb923c"];
+  function ensureCat(id,label){
+    if(catMap[id]) return catMap[id];
+    const c={id,label,color:customCatColors[DATA.categories.length%customCatColors.length],link:""};
+    DATA.categories.push(c); catMap[id]=c; return c;
+  }
+  function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")||("n"+Date.now());}
+  function isFormula(k){return k && (k.trim().startsWith("=") || /\(.*\)/.test(k));}
+
+  function buildGraph(){
+    const items = DATA.nodes.concat(customNodes);
+    const usedCats = new Set(items.map(n=>n.category));
+    const nodes=[{id:"__root__",type:"root",label:DATA.root.label}];
+    const links=[];
+    DATA.categories.forEach(c=>{
+      if(!usedCats.has(c.id)) return;
+      nodes.push({id:"cat:"+c.id,type:"cat",label:c.label,color:c.color,catId:c.id});
+      links.push({source:"__root__",target:"cat:"+c.id});
+    });
+    items.forEach(n=>{
+      const c=catMap[n.category]||{color:"#888"};
+      nodes.push({id:"item:"+n.id,type:"item",label:n.label,color:c.color,data:n});
+      links.push({source:"cat:"+n.category,target:"item:"+n.id});
+    });
+    return {nodes,links};
+  }
+
+  // ---------- D3 setup ----------
+  const svg=d3.select("#graph");
+  let W=window.innerWidth,H=window.innerHeight;
+  svg.attr("viewBox",[0,0,W,H]);
+  const root=svg.append("g");
+  const zoom=d3.zoom().scaleExtent([0.25,4]).on("zoom",ev=>root.attr("transform",ev.transform));
+  svg.call(zoom);
+
+  let linkSel,nodeSel,sim,nodesArr,linksArr,neighbors={};
+
+  function render(){
+    const g=buildGraph();
+    nodesArr=g.nodes; linksArr=g.links;
+    neighbors={};
+    linksArr.forEach(l=>{
+      const s=typeof l.source==="object"?l.source.id:l.source;
+      const t=typeof l.target==="object"?l.target.id:l.target;
+      (neighbors[s]=neighbors[s]||new Set()).add(t);
+      (neighbors[t]=neighbors[t]||new Set()).add(s);
+    });
+    root.selectAll("*").remove();
+    const linkG=root.append("g"),nodeG=root.append("g");
+
+    linkSel=linkG.selectAll("line").data(linksArr).join("line").attr("class","link");
+
+    nodeSel=nodeG.selectAll("g").data(nodesArr,d=>d.id).join("g").attr("class","node")
+      .call(d3.drag()
+        .on("start",(ev,d)=>{if(!ev.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
+        .on("drag",(ev,d)=>{d.fx=ev.x;d.fy=ev.y;})
+        .on("end",(ev,d)=>{if(!ev.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+
+    nodeSel.append("circle")
+      .attr("r",d=>d.type==="root"?17:d.type==="cat"?10:6)
+      .attr("fill",d=>d.type==="root"?"#fff":(d.color||"#888"))
+      .attr("stroke",d=>d.type==="root"?"#a78bfa":"rgba(255,255,255,.18)")
+      .attr("stroke-width",d=>d.type==="root"?3:1.2);
+
+    nodeSel.append("text")
+      .text(d=>d.label)
+      .attr("x",d=>d.type==="item"?9:13)
+      .attr("y",4)
+      .attr("font-size",d=>d.type==="root"?15:d.type==="cat"?12.5:10.5)
+      .attr("font-weight",d=>d.type==="root"?800:d.type==="cat"?600:400)
+      .attr("fill",d=>d.type==="item"?"#b9b9cc":"#fff")
+      .style("opacity",d=>d.type==="item"?0:1);
+
+    nodeSel.on("mouseenter",(ev,d)=>focusNode(d,true))
+           .on("mouseleave",()=>{ if(!activeId) clearFocus(); })
+           .on("click",(ev,d)=>{ ev.stopPropagation(); if(d.type==="item"){openPanel(d.data);} else {focusNode(d,true);} });
+
+    sim=d3.forceSimulation(nodesArr)
+      .force("link",d3.forceLink(linksArr).id(d=>d.id).distance(d=>d.target.type==="item"?42:120).strength(.7))
+      .force("charge",d3.forceManyBody().strength(d=>d.type==="root"?-900:d.type==="cat"?-420:-90))
+      .force("center",d3.forceCenter(W/2,H/2))
+      .force("collide",d3.forceCollide().radius(d=>d.type==="item"?16:34))
+      .on("tick",ticked);
+    sim.alpha(1).restart();
+  }
+
+  function ticked(){
+    linkSel.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
+           .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
+    nodeSel.attr("transform",d=>`translate(${d.x},${d.y})`);
+  }
+
+  // ---------- focus / highlight ----------
+  let activeId=null;
+  function focusNode(d,showLabels){
+    const keep=new Set([d.id]); (neighbors[d.id]||[]).forEach(n=>keep.add(n));
+    nodeSel.classed("dim",n=>!keep.has(n.id));
+    nodeSel.select("text").style("opacity",n=>keep.has(n.id)?1:(n.type==="item"?0:1));
+    linkSel.classed("hl-link",l=>l.source.id===d.id||l.target.id===d.id)
+           .classed("dim",l=>!(keep.has(l.source.id)&&keep.has(l.target.id)));
+    nodeSel.select("circle").attr("stroke-width",n=>n.id===d.id?3:(n.type==="root"?3:1.2));
+  }
+  function clearFocus(){
+    nodeSel.classed("dim",false);
+    nodeSel.select("text").style("opacity",n=>n.type==="item"?0:1);
+    linkSel.classed("hl-link",false).classed("dim",false);
+    nodeSel.select("circle").attr("stroke-width",n=>n.type==="root"?3:1.2);
+  }
+  svg.on("click",()=>{ activeId=null; clearFocus(); closePanel(); });
+
+  // ---------- detail panel ----------
+  const panel=document.getElementById("panel");
+  function renderKeys(keys){
+    if(!keys) return "";
+    if(isFormula(keys)) return `<div class="code">${esc(keys)}</div>`;
+    const parts=keys.split(/(\s\+\s|\s\/\s)/);
+    return `<div class="keys">`+parts.map(p=>{
+      if(p.trim()==="+")return `<span class="kc sep">+</span>`;
+      if(p.trim()==="/")return `<span class="kc sep">/</span>`;
+      if(!p.trim())return "";
+      return `<span class="kc">${esc(p.trim())}</span>`;
+    }).join("")+`</div>`;
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+  function openPanel(n){
+    activeId="item:"+n.id;
+    const c=catMap[n.category]||{label:n.category,color:"#888"};
+    document.getElementById("pCat").style.color=c.color;
+    document.getElementById("pCat").querySelector(".sw").style.background=c.color;
+    document.getElementById("pCatName").textContent=c.label;
+    document.getElementById("pTitle").innerHTML=esc(n.label)+(n.custom?`<span class="custom-tag">added</span>`:"");
+    let html="";
+    if(n.keys) html+=renderKeys(n.keys);
+    if(n.desc) html+=`<p class="sect">What it does</p><p class="desc">${esc(n.desc)}</p>`;
+    if(n.best&&n.best.length){
+      html+=`<p class="sect">Best practice</p>`;
+      n.best.forEach(b=>html+=`<div class="bp"><span class="pin">📌</span><span>${esc(b)}</span></div>`);
+    }
+    const links=(n.links||[]).slice();
+    if(c.link && !links.some(l=>l.url===c.link)) links.push({label:"More on "+c.label,url:c.link});
+    if(links.length){
+      html+=`<p class="sect" style="margin-top:20px">Learn more</p><div class="links">`;
+      links.forEach(l=>html+=`<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+        <span class="ic">↗</span><span>${esc(l.label)}</span><span class="ext">${esc(domain(l.url))}</span></a>`);
+      html+=`</div>`;
+    }
+    document.getElementById("pBody").innerHTML=html;
+    const foot=document.getElementById("pFoot");
+    if(n.custom){foot.classList.remove("hidden");document.getElementById("deleteBtn").onclick=()=>delNode(n.id);}
+    else foot.classList.add("hidden");
+    panel.classList.add("open");
+    const nd=nodesArr.find(x=>x.id==="item:"+n.id); if(nd) focusNode(nd,true);
+  }
+  function domain(u){try{return new URL(u).hostname.replace("www.","");}catch(e){return "";}}
+  function closePanel(){panel.classList.remove("open");}
+  document.getElementById("panelClose").onclick=e=>{e.stopPropagation();activeId=null;closePanel();clearFocus();};
+
+  // ---------- search ----------
+  document.getElementById("search").addEventListener("input",function(){
+    const q=this.value.trim().toLowerCase();
+    if(!q){clearFocus();return;}
+    const match=n=>n.type==="item"&&n.data&&(
+      n.label.toLowerCase().includes(q)||
+      (n.data.keys||"").toLowerCase().includes(q)||
+      (n.data.desc||"").toLowerCase().includes(q));
+    const keep=new Set();
+    nodesArr.forEach(n=>{if(match(n)){keep.add(n.id);keep.add("cat:"+n.data.category);keep.add("__root__");}});
+    nodeSel.classed("dim",n=>!keep.has(n.id));
+    nodeSel.select("text").style("opacity",n=>{
+      if(!keep.has(n.id))return 0; return (n.type==="item"&&match(n))||n.type!=="item"?1:0;});
+    linkSel.classed("dim",l=>!(keep.has(l.source.id)&&keep.has(l.target.id))).classed("hl-link",false);
+  });
+
+  // Hit Enter in the search box -> jump to the single best match and open it
+  document.getElementById("search").addEventListener("keydown",function(e){
+    if(e.key!=="Enter") return;
+    const best=findBest(this.value.trim().toLowerCase());
+    if(best){ openPanel(best.data); centerOn(best.id); }
+  });
+  function findBest(q){
+    if(!q) return null;
+    let best=null,bestScore=-1;
+    nodesArr.forEach(n=>{
+      if(n.type!=="item"||!n.data) return;
+      const lab=n.label.toLowerCase(), keys=(n.data.keys||"").toLowerCase(), desc=(n.data.desc||"").toLowerCase();
+      let s=-1;
+      if(lab===q) s=100;
+      else if(lab.startsWith(q)) s=80;
+      else if(lab.includes(q)) s=60;
+      else if(keys.includes(q)) s=40;
+      else if(desc.includes(q)) s=20;
+      if(s>bestScore){ bestScore=s; best=n; }
+    });
+    return bestScore>=0?best:null;
+  }
+  function centerOn(id){
+    const n=nodesArr.find(x=>x.id===id); if(!n) return;
+    const scale=1.4;
+    const t=d3.zoomIdentity.translate(W/2-scale*n.x,H/2-scale*n.y).scale(scale);
+    svg.transition().duration(650).call(zoom.transform,t);
+  }
+
+  // ---------- legend ----------
+  function buildLegend(){
+    const used=new Set(DATA.nodes.concat(customNodes).map(n=>n.category));
+    const wrap=document.getElementById("legendItems"); wrap.innerHTML="";
+    DATA.categories.filter(c=>used.has(c.id)).forEach(c=>{
+      const el=document.createElement("div"); el.className="leg";
+      el.innerHTML=`<span class="sw" style="background:${c.color}"></span>${esc(c.label)}`;
+      el.onclick=()=>{
+        const cn=nodesArr.find(n=>n.id==="cat:"+c.id);
+        if(cn){activeId=null;focusNode(cn,true);
+          document.querySelectorAll(".leg").forEach(x=>x.classList.remove("active"));el.classList.add("active");}
+      };
+      wrap.appendChild(el);
+    });
+  }
+
+  // ---------- add modal ----------
+  const overlay=document.getElementById("overlay");
+  function fillCatSelect(){
+    const sel=document.getElementById("fCat"); sel.innerHTML="";
+    DATA.categories.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.label;sel.appendChild(o);});
+    const o=document.createElement("option");o.value="__new__";o.textContent="+ New category…";sel.appendChild(o);
+  }
+  document.getElementById("fCat").addEventListener("change",function(){
+    document.getElementById("newCatWrap").classList.toggle("hidden",this.value!=="__new__");
+  });
+  document.getElementById("addBtn").onclick=()=>{fillCatSelect();overlay.classList.add("open");document.getElementById("fLabel").focus();};
+  document.getElementById("cancelAdd").onclick=closeModal;
+  overlay.addEventListener("click",e=>{if(e.target===overlay)closeModal();});
+  function closeModal(){
+    overlay.classList.remove("open");
+    ["fLabel","fKeys","fDesc","fBest","fLinkLabel","fLinkUrl","fNewCat"].forEach(id=>document.getElementById(id).value="");
+    document.getElementById("newCatWrap").classList.add("hidden");
+  }
+  document.getElementById("saveAdd").onclick=async()=>{
+    const label=document.getElementById("fLabel").value.trim();
+    if(!label){document.getElementById("fLabel").focus();return;}
+    let cat=document.getElementById("fCat").value;
+    if(cat==="__new__"){
+      const nm=document.getElementById("fNewCat").value.trim()||"Custom";
+      cat=slug(nm); ensureCat(cat,nm);
+    }
+    const links=[]; const lu=document.getElementById("fLinkUrl").value.trim();
+    if(lu) links.push({label:document.getElementById("fLinkLabel").value.trim()||domain(lu)||"Reference",url:lu});
+    const best=document.getElementById("fBest").value.trim();
+    const node={id:slug(label)+"-"+Date.now().toString(36),category:cat,label,
+      keys:document.getElementById("fKeys").value.trim(),
+      desc:document.getElementById("fDesc").value.trim(),
+      best:best?[best]:[], links, custom:true};
+    customNodes.push(node); await saveCustom();
+    closeModal(); refresh(); 
+    setTimeout(()=>openPanel(node),350);
+  };
+  async function delNode(id){
+    customNodes=customNodes.filter(n=>n.id!==id); await saveCustom();
+    closePanel(); activeId=null; refresh();
+  }
+
+  // ---------- lifecycle ----------
+  function refresh(){ render(); buildLegend(); }
+  document.getElementById("resetView").onclick=()=>{
+    svg.transition().duration(600).call(zoom.transform,d3.zoomIdentity);
+    sim.alpha(.6).restart();
+  };
+  window.addEventListener("resize",()=>{
+    W=window.innerWidth;H=window.innerHeight;svg.attr("viewBox",[0,0,W,H]);
+    if(sim){sim.force("center",d3.forceCenter(W/2,H/2));sim.alpha(.3).restart();}
+  });
+
+  (async function init(){
+    await loadCustom();
+    customNodes.forEach(n=>{ if(!catMap[n.category]) ensureCat(n.category, n.category); });
+    refresh();
+  })();
+})();
+</script>
