@@ -1,27 +1,21 @@
 # Excel Modeling Mind Map
 
-Interactive web app + Obsidian vault mapping Excel shortcuts, formulas, and
-financial-modeling best practices. Built from course notes and made to grow.
+Interactive web app + Obsidian vault of Excel shortcuts, formulas, and modeling best practices.
 
 ## Live app
-Once GitHub Pages is enabled (Settings -> Pages -> Branch: main / root), the app
-is live at:
+    https://zspdesign.github.io/Excel-Shortcuts/
 
-    https://<your-username>.github.io/<this-repo-name>/
+Enable with Settings -> Pages -> Branch: main / root.
 
-(GitHub shows the exact URL on the Pages settings screen.)
-
-## Use it as an Obsidian vault
-1. Install [Obsidian](https://obsidian.md) (free).
-2. "Open folder as vault" and choose this folder.
-3. Open Graph View to see every technique linked to its category.
-4. Add a note per new technique, link with `[[wikilinks]]`, commit, push.
+## Obsidian vault
+Install Obsidian, 'Open folder as vault', choose this folder, open Graph View.
 
 ## Files
-- `index.html` / `excel-mindmap.html` - the interactive app
-- `🏠 Home.md` - start here in Obsidian
-- `Categories/` - one note per topic area
-- `Techniques/` - one note per shortcut / formula / concept
+- `index.html` / `excel-mindmap.html` - the app (Add, Edit, Export/Import)
+- `Categories/`, `Techniques/`, `🏠 Home.md` - the vault
+
+## Backups
+Use Export in the app to save a JSON of everything you've added or edited; Import restores it.
 
 ## License
-MIT - see LICENSE.
+MIT

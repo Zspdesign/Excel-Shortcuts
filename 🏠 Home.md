@@ -1,9 +1,7 @@
 # 🧠 Excel Modeling Mind Map
 
-Your master map of Excel shortcuts, formulas, and modeling best practices.
-
-Open the **Graph View** (Ctrl/Cmd+G) to see everything linked together.
-
+Master map of Excel shortcuts, formulas, and modeling best practices.
+Open Graph View (Ctrl/Cmd+G) to see everything linked.
 
 ## Categories
 
@@ -18,7 +16,7 @@ Open the **Graph View** (Ctrl/Cmd+G) to see everything linked together.
 - [[Math & Stats Functions]]
 - [[IF & Logical Functions]]
 - [[Lookups & Reference]]
-- [[Text Functions]]
+- [[Text & Symbols]]
 - [[Dates & Time]]
 - [[Financial Functions]]
 - [[Data Tables & Sensitivity]]
@@ -28,10 +26,8 @@ Open the **Graph View** (Ctrl/Cmd+G) to see everything linked together.
 - [[Formula Auditing]]
 - [[Named Cells & Go To]]
 - [[Modeling Concepts]]
+- [[Returns & Valuation]]
 
-## How to grow this vault
+## Grow this vault
 
-- Create a new note for each technique you learn.
-- Add `[[wikilinks]]` to its category note (and back).
-- Tag with `#shortcut`, `#formula`, `#bestpractice`, or `#concept`.
-- Commit to GitHub so it's backed up and synced everywhere.
+- New note per technique, link to its category, tag it, commit to GitHub.
